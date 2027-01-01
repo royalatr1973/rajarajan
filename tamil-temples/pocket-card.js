@@ -97,8 +97,9 @@
         ctx.fillStyle = '#6D4C41';
         ctx.font = '12px Inter, sans-serif';
         var timingLines = timings.split('|');
-        timingLines.forEach(function (line, i) {
-          ctx.fillText(line.trim(), 310, ry + 18 + (i * 16));
+        var timingY = ry + 18;
+        timingLines.forEach(function (line) {
+          timingY = wrapText(ctx, line.trim(), 310, timingY, W - 330, 15) + 15;
         });
       }
 
@@ -113,7 +114,7 @@
       // Google Maps link hint
       ctx.fillStyle = '#6D4C41';
       ctx.font = '11px Inter, sans-serif';
-      ctx.fillText('Scan QR or search "' + name + '" on Google Maps for directions', 20, H - 55);
+      ctx.fillText('Search the named temple and locality on Google Maps for directions', 20, H - 55);
 
       // URL
       ctx.fillStyle = '#E65100';
@@ -125,7 +126,7 @@
       ctx.fillRect(0, H - 15, W, 15);
       ctx.fillStyle = '#E65100';
       ctx.font = '9px Inter, sans-serif';
-      ctx.fillText('Generated from Temples of Tamil Nadu | templesofindia.in', 20, H - 5);
+      ctx.fillText('Generated from Temples of Tamil Nadu | ' + window.location.hostname, 20, H - 5);
 
       // Convert to blob and share/download
       canvas.toBlob(function (blob) {
@@ -168,6 +169,7 @@
       }
     }
     ctx.fillText(line, x, y);
+    return y;
   }
 
   // Wait for detail.js
