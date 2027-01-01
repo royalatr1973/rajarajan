@@ -1,91 +1,150 @@
 // ========================================
-// How to Reach — Travel info on detail page
-// Shows nearest railway, bus, airport + distance
+// How to Reach — verified travel information on detail pages
+// Never infer a town from a substring of a temple name or district.
 // ========================================
 (function () {
   var params = new URLSearchParams(window.location.search);
   var type = params.get('type');
   var id = params.get('id');
   if (!type || !id) return;
-
   var data = window.getSectionData ? window.getSectionData(type) : [];
   var temple = data.find(function (t) { return String(t.id) === String(id); });
   if (!temple) return;
-
   var raw = temple.raw || {};
+  function normalize(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, function (ch) {
+      return {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch];
+    });
+  }
+  function link(url, text) {
+    return '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' + escapeHtml(text) + '</a>';
+  }
   var location = temple.location || '';
-  var district = temple.district || raw.state || '';
-  var lat = raw.lat;
-  var lng = raw.lng;
+  var locationParts = location.split(',').map(normalize);
+  var district = normalize(temple.district);
+  var state = normalize(raw.state);
+  var explicitStates = ["tamil nadu","odisha","orissa","kerala","andhra pradesh","gujarat","uttar pradesh","uttarakhand","madhya pradesh","maharashtra","jharkhand","karnataka","west bengal","himachal pradesh","nepal","sri lanka","celestial"];
+  var statedLocationState = locationParts.find(function (part) { return explicitStates.indexOf(part) !== -1; });
+  var recordKey = type + '/' + id;
 
-  // Transport hub database for major temple towns
-  var transportData = {
-    'Kumbakonam':     { railway: 'Kumbakonam Railway Station (0.5 km)', bus: 'Kumbakonam Bus Stand (1 km)', airport: 'Trichy Airport (96 km)', tip: 'Well connected by train from Chennai, Trichy, and Thanjavur.' },
-    'Kanchipuram':    { railway: 'Kanchipuram Railway Station (2 km)', bus: 'Kanchipuram Bus Stand (1 km)', airport: 'Chennai Airport (72 km)', tip: 'Regular buses from Chennai CMBT (every 15 min). Train from Chennai Egmore.' },
-    'Chidambaram':    { railway: 'Chidambaram Railway Station (1 km)', bus: 'Chidambaram Bus Stand (0.5 km)', airport: 'Trichy Airport (138 km)', tip: 'On the Chennai-Trichy main line. SETC buses from Chennai.' },
-    'Thanjavur':      { railway: 'Thanjavur Junction (2 km)', bus: 'Thanjavur New Bus Stand (3 km)', airport: 'Trichy Airport (56 km)', tip: 'Well connected by train from Chennai, Trichy, and Madurai.' },
-    'Madurai':        { railway: 'Madurai Junction (2 km)', bus: 'Mattuthavani Bus Stand (6 km)', airport: 'Madurai Airport (12 km)', tip: 'Major rail junction with direct trains from all metros. Airport has domestic flights.' },
-    'Tiruchirappalli':{ railway: 'Trichy Junction (3 km)', bus: 'Chatram Bus Stand (2 km)', airport: 'Trichy Airport (8 km)', tip: 'Central hub for temple circuits. Trains to all major cities.' },
-    'Srirangam':      { railway: 'Srirangam Railway Station (1 km)', bus: 'Srirangam Bus Stop (0.5 km)', airport: 'Trichy Airport (12 km)', tip: 'Short train ride from Trichy Junction. Local buses available.' },
-    'Rameswaram':     { railway: 'Rameswaram Railway Station (1.5 km)', bus: 'Rameswaram Bus Stand (1 km)', airport: 'Madurai Airport (170 km)', tip: 'Train via Pamban Bridge from Madurai. TNSTC buses from Madurai.' },
-    'Tirunelveli':    { railway: 'Tirunelveli Junction (2 km)', bus: 'Tirunelveli Bus Stand (1.5 km)', airport: 'Tuticorin Airport (32 km)', tip: 'Major junction. Nava Tirupathi temples accessible by local buses.' },
-    'Tiruvannamalai': { railway: 'Tiruvannamalai Railway Station (2 km)', bus: 'Tiruvannamalai Bus Stand (1.5 km)', airport: 'Chennai Airport (185 km)', tip: 'Trains from Villupuram Junction. Buses from Chennai, Bangalore.' },
-    'Palani':         { railway: 'Palani Railway Station (2 km)', bus: 'Palani Bus Stand (1 km)', airport: 'Madurai Airport (120 km)', tip: 'Winch/ropeway to hilltop temple. Trains from Dindigul.' },
-    'Chennai':        { railway: 'Chennai Central / Egmore (varies)', bus: 'CMBT Koyambedu (varies)', airport: 'Chennai Airport (varies)', tip: 'Metro city with all transport. Local buses and metro rail.' },
-    'Varanasi':       { railway: 'Varanasi Junction (6 km)', bus: 'Varanasi Bus Stand (4 km)', airport: 'Lal Bahadur Shastri Airport (25 km)', tip: 'Well connected by train and air from all major cities.' },
-    'Puri':           { railway: 'Puri Railway Station (2 km)', bus: 'Puri Bus Stand (2 km)', airport: 'Biju Patnaik Airport, Bhubaneswar (60 km)', tip: 'Direct trains from Delhi, Kolkata, Chennai.' },
-    'Dwarka':         { railway: 'Dwarka Railway Station (1 km)', bus: 'Dwarka Bus Stand (0.5 km)', airport: 'Jamnagar Airport (137 km)', tip: 'Trains from Ahmedabad and Rajkot.' },
-    'Badrinath':      { railway: 'Rishikesh Railway Station (297 km)', bus: 'Badrinath Bus Stand (0.5 km)', airport: 'Jolly Grant Airport, Dehradun (317 km)', tip: 'Road journey from Rishikesh (10-12 hours). Helicopter service available.' },
-    'Somnath':        { railway: 'Veraval Junction (6 km)', bus: 'Somnath Bus Stand (1 km)', airport: 'Diu Airport (85 km)', tip: 'Trains from Ahmedabad via Junagadh. ST buses from Veraval.' },
-    'Ujjain':         { railway: 'Ujjain Junction (3 km)', bus: 'Ujjain Bus Stand (2 km)', airport: 'Devi Ahilya Bai Holkar Airport, Indore (55 km)', tip: 'Well connected by train from Delhi, Mumbai, Bhopal.' },
-    'Srisailam':      { railway: 'Markapur Road Station (85 km)', bus: 'Srisailam Bus Stand (1 km)', airport: 'Hyderabad Airport (213 km)', tip: 'APSRTC buses from Hyderabad (5 hrs). Road through Nallamala hills.' },
-    'Tirumala':       { railway: 'Tirupati Railway Station (22 km)', bus: 'Tirupati Bus Stand → Tirumala (20 km)', airport: 'Tirupati Airport (15 km)', tip: 'APSRTC buses to Tirumala every 5 min. Free bus from railway station.' },
-    'Deoghar':        { railway: 'Jasidih Junction (7 km)', bus: 'Deoghar Bus Stand (1 km)', airport: 'Deoghar Airport (5 km)', tip: 'Trains from Kolkata, Patna, Delhi via Jasidih. Auto-rickshaws to temple.' },
-    'Nashik':         { railway: 'Nashik Road Junction (8 km)', bus: 'Nashik CBS (3 km)', airport: 'Nashik Airport (domestic, 20 km)', tip: 'Trains from Mumbai (4 hrs). ST buses from Mumbai, Pune.' },
-    'Suchindram':     { railway: 'Nagercoil Junction (12 km)', bus: 'Suchindram Bus Stop (0.5 km)', airport: 'Trivandrum Airport (65 km)', tip: 'Buses from Nagercoil and Kanyakumari.' }
+  // Individual temple routes, keyed by section and stable record ID.
+  // The location/district guard prevents stale routes after a record changes.
+  var verifiedTempleRoutes = {
+    'murugan/m21': {
+      location: 'vadapalani', district: 'chennai',
+      railway: 'Vadapalani Metro, exits C / D (Murugan Temple)',
+      bus: 'Vadapalani Bus Depot (station entrance B)',
+      airport: 'Chennai International Airport',
+      tip: 'Chennai Metro lists exits C and D for the temple. Check current local service and entrances before travel.',
+      source: 'https://chennaimetrorail.org/station-information/vadapalani/',
+      sourceLabel: 'Chennai Metro Rail'
+    },
+    'pps/5': {
+      location: 'sivapuri', district: 'cuddalore',
+      railway: 'Chidambaram Railway Station',
+      bus: 'Sivapuri bus stop',
+      tip: 'The temple is in Sivapuri, near Chidambaram, Tamil Nadu; use the temple-specific map for the final leg.',
+      source: 'https://tamildigitallibrary.in/image-details/TXpJM0F0b1phdG96MHRvOQ--/TkRRPUF0b1phdG96MHRvOQ--/T1E9PUF0b1phdG96MHRvOQ--',
+      sourceLabel: 'Tamil Digital Library'
+    }
   };
 
-  // Find matching transport info
-  var transport = null;
-  var searchTerms = [location, district, temple.name];
-  for (var key in transportData) {
-    for (var i = 0; i < searchTerms.length; i++) {
-      if (searchTerms[i] && searchTerms[i].toLowerCase().indexOf(key.toLowerCase()) !== -1) {
-        transport = transportData[key];
-        break;
-      }
-    }
-    if (transport) break;
+  // Only named city-level hubs corroborated by official travel sources.
+  // Match an exact locality component AND compatible district/state.
+  // District alone, free-text names and "near X" never qualify.
+  // These are access hubs, not verified nearest facilities or shrine distances.
+  var hubs = [
+    { aliases:['kumbakonam','kumbakonam city limits'], districts:['thanjavur'], states:['tamil nadu'], city:'Kumbakonam',
+      railway:'Kumbakonam Railway Station', bus:'Kumbakonam bus services', airport:'Tiruchirappalli Airport',
+      source:'https://www.tnurbantree.tn.gov.in/kumbakonam/how-to-reach/', sourceLabel:'Kumbakonam City Municipal Corporation' },
+    { aliases:['tiruchirappalli','tiruchirapalli','trichy','tiruchi','srirangam','sri rangam'], districts:['tiruchirappalli','tiruchirapalli','trichy'], states:['tamil nadu'], city:'Tiruchirappalli',
+      railway:'Tiruchirappalli Junction', bus:'Bus services in Tiruchirappalli', airport:'Tiruchirappalli International Airport',
+      source:'https://tiruchirappalli.nic.in/how-to-reach/', sourceLabel:'Tiruchirappalli district travel guide' },
+    { aliases:['tirunelveli'], districts:['tirunelveli'], states:['tamil nadu'], city:'Tirunelveli',
+      railway:'Tirunelveli Junction', bus:'Veinthankulam (New Bus Stand)', airport:'Thoothukudi Airport (Vagaikulam)',
+      source:'https://tirunelveli.nic.in/how-to-reach/', sourceLabel:'Tirunelveli district travel guide' },
+    { aliases:['chennai'], districts:['chennai'], states:['tamil nadu'], city:'Chennai',
+      railway:'Chennai Central / Egmore (check your train)', bus:'Local buses; check the current bus terminal and route', airport:'Chennai International Airport',
+      source:'https://chennai.nic.in/how-to-reach/', sourceLabel:'Chennai district travel guide' },
+    { aliases:['dwarka','dwaraka'], districts:['devbhoomi dwarka','devbhumi dwarka'], states:['gujarat'], city:'Dwarka',
+      railway:'Dwarka Railway Station', bus:'Dwarka bus services', airport:'Jamnagar or Porbandar Airport',
+      source:'https://devbhumidwarka.nic.in/how-to-reach/', sourceLabel:'Devbhumi Dwarka district travel guide' },
+    { aliases:['varanasi','kasi (varanasi)'], districts:['varanasi','uttar pradesh'], states:['uttar pradesh'], city:'Varanasi',
+      railway:'Varanasi Junction', bus:'Varanasi bus services', airport:'Lal Bahadur Shastri Airport, Babatpur',
+      source:'https://varanasi.nic.in/how-to-reach/', sourceLabel:'Varanasi district travel guide' },
+    { aliases:['ujjain'], districts:['ujjain'], states:['madhya pradesh'], city:'Ujjain',
+      railway:'Ujjain Railway Station', bus:'Ujjain bus services', airport:'Devi Ahilyabai Holkar Airport, Indore',
+      source:'https://ujjain.nic.in/en/how-to-reach/', sourceLabel:'Ujjain district travel guide' },
+    { aliases:['puri'], districts:['puri'], states:['odisha','orissa'], city:'Puri',
+      railway:'Puri Railway Station', bus:'Bus stand near Gundicha Temple', airport:'Biju Patnaik International Airport, Bhubaneswar',
+      source:'https://puri.odisha.gov.in/en/tourism/how-to-reach', sourceLabel:'Puri district travel guide' },
+    { aliases:['palani'], districts:['dindigul'], states:['tamil nadu'], city:'Palani',
+      railway:'Palani Railway Station', bus:'Bus services to Palani', airport:'Madurai Airport',
+      source:'https://dindigul.nic.in/tourist-place/arulmigu-dhandayuthapani-swamy-temple-palani/', sourceLabel:'Dindigul district travel guide' },
+    { aliases:['rameswaram','rameshwaram'], districts:['ramanathapuram'], states:['tamil nadu'], city:'Rameswaram',
+      railway:'Rameswaram Railway Station', bus:'Rameswaram Bus Stand', airport:'Madurai Airport',
+      source:'https://ramanathapuram.nic.in/tourist-place/ramanathaswamy-temple/', sourceLabel:'Ramanathapuram district travel guide' },
+    { aliases:['madurai'], districts:['madurai'], states:['tamil nadu'], city:'Madurai',
+      railway:'Madurai Junction', bus:'Bus services in Madurai', airport:'Madurai Airport',
+      source:'https://madurai.nic.in/tourist-place/sri-meenakshi-sundareswarar-temple/', sourceLabel:'Madurai district travel guide' },
+    { aliases:['thanjavur','tanjore'], districts:['thanjavur'], states:['tamil nadu'], city:'Thanjavur',
+      railway:'Thanjavur Junction', bus:'Thanjavur bus services', airport:'Tiruchirappalli Airport',
+      source:'https://thanjavur.nic.in/tourist-place/big-brihadeeshwara-temple/', sourceLabel:'Thanjavur district travel guide' },
+    { aliases:['kanchipuram','kancheepuram'], districts:['kanchipuram','kancheepuram'], states:['tamil nadu'], city:'Kanchipuram',
+      railway:'Kanchipuram Railway Station', bus:'Kanchipuram Bus Stand', airport:'Chennai International Airport',
+      source:'https://kancheepuram.nic.in/tourism/places-of-interest/', sourceLabel:'Kancheepuram district travel guide' },
+    { aliases:['chidambaram'], districts:['cuddalore'], states:['tamil nadu'], city:'Chidambaram',
+      railway:'Chidambaram Railway Station', bus:'Chidambaram Bus Stand',
+      source:'https://cuddalore.nic.in/about-tourist-office/', sourceLabel:'Cuddalore district tourist office' },
+    { aliases:['tiruvannamalai','thiruvannamalai'], districts:['tiruvannamalai','thiruvannamalai'], states:['tamil nadu'], city:'Tiruvannamalai',
+      railway:'Tiruvannamalai Railway Station', bus:'Tiruvannamalai bus services', airport:'Chennai International Airport',
+      source:'https://tiruvannamalai.nic.in/how-to-reach/', sourceLabel:'Tiruvannamalai district travel guide' }
+  ];
+  var route = verifiedTempleRoutes[recordKey];
+  if (!route || locationParts.indexOf(route.location) === -1 || district !== route.district || (state && state !== 'tamil nadu') || (statedLocationState && statedLocationState !== 'tamil nadu')) {
+    route = hubs.find(function (hub) {
+      return hub.districts.indexOf(district) !== -1 &&
+        (!state || hub.states.indexOf(state) !== -1) &&
+        (!statedLocationState || hub.states.indexOf(statedLocationState) !== -1) &&
+        hub.aliases.some(function (alias) { return locationParts.indexOf(alias) !== -1; });
+    });
   }
 
-  // Build the section
   var insertAfter = document.querySelector('.timings-card') || document.querySelector('.detail-card');
   if (!insertAfter) return;
-
   var section = document.createElement('article');
   section.className = 'how-to-reach-card';
 
-  if (transport) {
-    section.innerHTML =
-      '<h3>How to Reach</h3>' +
-      '<div class="reach-grid">' +
-        '<div class="reach-item"><span class="reach-icon">🚂</span><div><strong>Railway</strong><p>' + transport.railway + '</p></div></div>' +
-        '<div class="reach-item"><span class="reach-icon">🚌</span><div><strong>Bus Stand</strong><p>' + transport.bus + '</p></div></div>' +
-        '<div class="reach-item"><span class="reach-icon">✈️</span><div><strong>Airport</strong><p>' + transport.airport + '</p></div></div>' +
-      '</div>' +
-      '<p class="reach-tip">' + transport.tip + '</p>';
+  if (state === 'celestial') {
+    section.innerHTML = '<h3>How to Reach</h3><p class="reach-tip">This is a celestial abode, not a physical travel destination.</p>';
   } else {
-    // Fallback: Google Maps search links
-    var q = encodeURIComponent(temple.name + ' ' + location);
-    section.innerHTML =
-      '<h3>How to Reach</h3>' +
-      '<div class="reach-links">' +
-        '<a href="https://www.google.com/maps/search/railway+station+near+' + q + '" target="_blank" rel="noopener" class="reach-link-btn">🚂 Nearest Railway</a>' +
-        '<a href="https://www.google.com/maps/search/bus+stand+near+' + q + '" target="_blank" rel="noopener" class="reach-link-btn">🚌 Nearest Bus Stand</a>' +
-        '<a href="https://www.google.com/maps/search/airport+near+' + q + '" target="_blank" rel="noopener" class="reach-link-btn">✈️ Nearest Airport</a>' +
-      '</div>' +
-      '<p class="reach-tip">Search results powered by Google Maps for ' + (location || temple.name) + '.</p>';
+    var queryTerms = [temple.name, location, temple.district, raw.state].filter(function (v) { return !!v && v !== '—'; });
+    var query = queryTerms.join(', ');
+    var mapsBase = 'https://www.google.com/maps/search/?api=1&query=';
+    function mapSearch(label, search) {
+      return '<a href="' + mapsBase + encodeURIComponent(search + ' near ' + query) + '" target="_blank" rel="noopener" class="reach-link-btn">' + label + '</a>';
+    }
+    var searchLinks = '<div class="reach-links">' +
+      mapSearch('🚂 Search nearby railway stations', 'railway station') +
+      mapSearch('🚌 Search nearby bus stops', 'bus stop') +
+      mapSearch('✈️ Search nearby airports', 'airport') +
+      '</div>';
+    function item(icon, label, value) {
+      if (!value) return '';
+      return '<div class="reach-item"><span class="reach-icon">' + icon + '</span><div><strong>' + label + '</strong><p>' + escapeHtml(value) + '</p></div></div>';
+    }
+    var verifiedHtml = '';
+    if (route) {
+      verifiedHtml = '<p class="reach-tip">' + escapeHtml(route.city ? 'Travel hubs for ' + route.city + ' — confirm the final leg from the station or stop to this temple.' : 'Temple-specific travel information') + '</p>' +
+        '<div class="reach-grid">' + item('🚂', 'Rail / Metro', route.railway) +
+        item('🚌', 'Bus', route.bus) + item('✈️', 'Airport', route.airport) + '</div>' +
+        (route.tip ? '<p class="reach-tip">' + escapeHtml(route.tip) + '</p>' : '') +
+        '<p class="reach-tip">Source: ' + link(route.source, route.sourceLabel) + '</p>';
+    } else {
+      verifiedHtml = '<p class="reach-tip">Local transport details have not been verified for this temple. Use the map searches below rather than relying on estimated distances.</p>';
+    }
+    section.innerHTML = '<h3>How to Reach</h3>' + verifiedHtml + searchLinks;
   }
-
   insertAfter.parentNode.insertBefore(section, insertAfter.nextSibling);
 })();

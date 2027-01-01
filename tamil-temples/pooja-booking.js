@@ -1,81 +1,273 @@
 // ========================================
-// Online Pooja Booking Links
-// Links to official temple portals & aggregators for pooja/seva
+// Online Pooja Booking Links — exact shrine identity, not name fragments
 // ========================================
 (function () {
   var params = new URLSearchParams(window.location.search);
   var type = params.get('type');
   var id = params.get('id');
   if (!type || !id) return;
-
   var data = window.getSectionData ? window.getSectionData(type) : [];
   var temple = data.find(function (t) { return String(t.id) === String(id); });
-  if (!temple) return;
+  if (!temple || (temple.raw || {}).state === 'Celestial') return;
 
-  var raw = temple.raw || {};
-  var location = (temple.location || '').toLowerCase();
-  var name = (temple.name || '').toLowerCase();
-
-  // Known official booking portals
-  var portals = [];
-
-  // Match by temple name/location
-  if (name.indexOf('tirupati') !== -1 || name.indexOf('venkateshwara') !== -1 || name.indexOf('tirumala') !== -1 || location.indexOf('tirumala') !== -1) {
-    portals.push({ name: 'TTD Official Portal', url: 'https://ttdevasthanams.ap.gov.in/', desc: 'Book darshan, seva, accommodation via Tirumala Tirupati Devasthanams' });
+  // Verified official portal sources for these exact records only.
+  // A name such as "Palani", "Ranganatha" or "Vishwanath" is not an identity.
+  var catalogue = [
+  {
+    "ids": [
+      "pps/5"
+    ],
+    "loc": [
+      "sivapuri"
+    ],
+    "districts": [
+      "cuddalore"
+    ],
+    "states": [
+      "tamil nadu"
+    ],
+    "name": "Uchinathar Temple (Sivapuri)",
+    "url": "https://hrce.tn.gov.in/hrcehome/index_temple.php?tid=20718"
+  },
+  {
+    "ids": [
+      "murugan/m21"
+    ],
+    "loc": [
+      "vadapalani"
+    ],
+    "districts": [
+      "chennai"
+    ],
+    "states": [
+      "tamil nadu"
+    ],
+    "name": "Vadapalani Andavar Temple",
+    "url": "https://vadapalaniandavar.hrce.tn.gov.in/"
+  },
+  {
+    "ids": [
+      "murugan/m3",
+      "sapthasthanam/ss4"
+    ],
+    "loc": [
+      "palani"
+    ],
+    "districts": [
+      "dindigul"
+    ],
+    "states": [
+      "tamil nadu"
+    ],
+    "name": "Palani Dhandayuthapaniswamy Temple",
+    "url": "https://palanimurugan.hrce.tn.gov.in/"
+  },
+  {
+    "ids": [
+      "dd/1",
+      "featured/f5"
+    ],
+    "loc": [
+      "sri rangam",
+      "srirangam"
+    ],
+    "districts": [
+      "tiruchirapalli",
+      "tiruchirappalli"
+    ],
+    "states": [
+      "tamil nadu"
+    ],
+    "name": "Srirangam Ranganathaswamy Temple",
+    "url": "https://srirangamranganathar.hrce.tn.gov.in/"
+  },
+  {
+    "ids": [
+      "dd/96"
+    ],
+    "loc": [
+      "tirumala"
+    ],
+    "districts": [
+      "chittoor",
+      "tirupati"
+    ],
+    "states": [
+      "andhra pradesh"
+    ],
+    "name": "Tirumala Tirupati Devasthanams",
+    "url": "https://ttdevasthanams.ap.gov.in/"
+  },
+  {
+    "ids": [
+      "featured/f2",
+      "amman/a1",
+      "shaktipeethas/sp2",
+      "pps/81",
+      "panchasabhai/ps2"
+    ],
+    "loc": [
+      "madurai"
+    ],
+    "districts": [
+      "madurai"
+    ],
+    "states": [
+      "tamil nadu"
+    ],
+    "name": "Meenakshi Amman Temple (Madurai)",
+    "url": "https://maduraimeenakshi.hrce.tn.gov.in/"
+  },
+  {
+    "ids": [
+      "featured/f3",
+      "pps/82",
+      "jyotirlinga/j11",
+      "chardham/cd4"
+    ],
+    "loc": [
+      "rameswaram"
+    ],
+    "districts": [
+      "ramanathapuram"
+    ],
+    "states": [
+      "tamil nadu"
+    ],
+    "name": "Rameswaram Ramanathaswamy Temple",
+    "url": "https://rameswaramramanathar.hrce.tn.gov.in/"
+  },
+  {
+    "ids": [
+      "featured/f6",
+      "pps/76",
+      "amman/a17"
+    ],
+    "loc": [
+      "mylapore"
+    ],
+    "districts": [
+      "chennai"
+    ],
+    "states": [
+      "tamil nadu"
+    ],
+    "name": "Kapaleeswarar Temple (Mylapore)",
+    "url": "https://mylaikapaleeswarar.hrce.tn.gov.in/"
+  },
+  {
+    "ids": [
+      "jyotirlinga/j7",
+      "pps/274"
+    ],
+    "loc": [
+      "varanasi",
+      "kasi (varanasi)"
+    ],
+    "districts": [
+      "varanasi",
+      "uttar pradesh"
+    ],
+    "states": [
+      "uttar pradesh"
+    ],
+    "name": "Kashi Vishwanath Temple (Varanasi)",
+    "url": "https://www.shrikashivishwanath.org/"
+  },
+  {
+    "ids": [
+      "jyotirlinga/j1"
+    ],
+    "loc": [
+      "veraval"
+    ],
+    "districts": [
+      "gir somnath"
+    ],
+    "states": [
+      "gujarat"
+    ],
+    "name": "Somnath Temple Trust",
+    "url": "https://somnath.org/"
+  },
+  {
+    "ids": [
+      "jyotirlinga/j3"
+    ],
+    "loc": [
+      "ujjain"
+    ],
+    "districts": [
+      "ujjain"
+    ],
+    "states": [
+      "madhya pradesh"
+    ],
+    "name": "Shri Mahakaleshwar (Ujjain)",
+    "url": "https://www.shrimahakaleshwar.mp.gov.in/"
+  },
+  {
+    "ids": [
+      "vinayagar/v4"
+    ],
+    "loc": [
+      "prabhadevi"
+    ],
+    "districts": [
+      "mumbai"
+    ],
+    "states": [
+      "maharashtra"
+    ],
+    "name": "Shree Siddhivinayak Temple (Mumbai)",
+    "url": "https://www.siddhivinayak.org/"
+  },
+  {
+    "ids": [
+      "pps/78",
+      "featured/f7",
+      "panchabhootha/p3"
+    ],
+    "loc": [
+      "tiruvannamalai",
+      "thiruvannamalai"
+    ],
+    "districts": [
+      "tiruvannamalai",
+      "thiruvannamalai"
+    ],
+    "states": [
+      "tamil nadu"
+    ],
+    "name": "Arunachaleswarar Temple (Tiruvannamalai)",
+    "url": "https://annamalaiyar.hrce.tn.gov.in/"
   }
-  if (name.indexOf('srirangam') !== -1 || name.indexOf('ranganatha') !== -1) {
-    portals.push({ name: 'Srirangam Temple Official', url: 'https://srirangam.org/', desc: 'Online pooja and archana booking' });
-  }
-  if (name.indexOf('meenakshi') !== -1 || location.indexOf('madurai') !== -1) {
-    portals.push({ name: 'Meenakshi Temple Trust', url: 'https://maduraimeenakshi.org/', desc: 'Archana and special pooja booking' });
-  }
-  if (name.indexOf('chidambaram') !== -1 || name.indexOf('nataraja') !== -1) {
-    portals.push({ name: 'Chidambaram Temple', url: 'https://www.natarajatemple.in/', desc: 'Abhishekam and special darshan booking' });
-  }
-  if (name.indexOf('rameswaram') !== -1 || name.indexOf('ramanathaswamy') !== -1) {
-    portals.push({ name: 'Rameswaram Temple Trust', url: 'https://www.rameswaramtemple.tn.gov.in/', desc: 'Online pooja and theertham booking' });
-  }
-  if (name.indexOf('kashi') !== -1 || name.indexOf('vishwanath') !== -1 || location.indexOf('varanasi') !== -1) {
-    portals.push({ name: 'Shri Kashi Vishwanath', url: 'https://shrikashivishwanath.org/', desc: 'Online aarti, pooja, and sugam darshan booking' });
-  }
-  if (name.indexOf('somnath') !== -1) {
-    portals.push({ name: 'Somnath Temple Trust', url: 'https://somnath.org/', desc: 'Aarti, pooja, and darshan booking' });
-  }
-  if (name.indexOf('mahakaleshwar') !== -1 || location.indexOf('ujjain') !== -1) {
-    portals.push({ name: 'Mahakaleshwar Temple', url: 'https://shrimahakaleshwar.com/', desc: 'Bhasma Aarti and special darshan booking' });
-  }
-  if (name.indexOf('palani') !== -1 || name.indexOf('dhandayuthapani') !== -1) {
-    portals.push({ name: 'Palani Temple Official', url: 'https://palanimurugantemple.tn.gov.in/', desc: 'Online archana and abhishekam booking' });
-  }
-  if (name.indexOf('sabarimala') !== -1 || name.indexOf('ayyappa') !== -1) {
-    portals.push({ name: 'Sabarimala Virtual Queue', url: 'https://sabarimalaonline.org/', desc: 'Virtual queue booking mandatory for darshan' });
-  }
-  if (name.indexOf('siddhivinayak') !== -1) {
-    portals.push({ name: 'Siddhivinayak Temple', url: 'https://www.siddhivinayak.org/', desc: 'Online pooja and darshan booking' });
-  }
-
-  // Always add aggregator platforms
-  portals.push({ name: 'Devaseva', url: 'https://www.devaseva.com/', desc: 'Book sevas at 100+ temples with prasadam delivery' });
-  portals.push({ name: 'MyPoojaBooking', url: 'https://mypoojabooking.com/', desc: 'Online pooja booking at temples across India' });
-
-  if (!portals.length) return;
-
+];
+  function normalize(s) { return String(s || '').toLowerCase().trim().replace(/\s+/g, ' '); }
+  var location = String(temple.location || '').split(',').map(normalize);
+  var district = normalize(temple.district);
+  var state = normalize((temple.raw || {}).state);
+  var key = type + '/' + id;
+  var portal = catalogue.find(function (p) {
+    return p.ids.indexOf(key) !== -1 && p.districts.indexOf(district) !== -1 &&
+      p.loc.some(function (loc) { return location.indexOf(loc) !== -1; }) &&
+      (!state || p.states.indexOf(state) !== -1);
+  });
   var insertAfter = document.querySelector('.weather-card') || document.querySelector('.rules-detail-card') || document.querySelector('.accommodation-card') || document.querySelector('.timings-card');
   if (!insertAfter) return;
-
   var section = document.createElement('article');
   section.className = 'pooja-booking-card';
-  section.innerHTML =
-    '<h3>Book Pooja / Seva Online</h3>' +
-    '<div class="pooja-links">' +
-      portals.map(function (p) {
-        var isOfficial = p.url.indexOf('devaseva') === -1 && p.url.indexOf('mypooja') === -1;
-        return '<a href="' + p.url + '" target="_blank" rel="noopener" class="pooja-link' + (isOfficial ? ' pooja-official' : '') + '">' +
-          '<div class="pooja-link-name">' + p.name + (isOfficial ? ' <span class="pooja-badge">Official</span>' : '') + '</div>' +
-          '<div class="pooja-link-desc">' + p.desc + '</div>' +
-        '</a>';
-      }).join('') +
+  var html = portal ?
+    '<a href="' + portal.url + '" target="_blank" rel="noopener" class="pooja-link pooja-official">' +
+      '<div class="pooja-link-name">' + portal.name + ' <span class="pooja-badge">Official</span></div>' +
+      '<div class="pooja-link-desc">Visit the official temple website to check available pooja, darshan, or seva services.</div></a>' :
+    '<p>No official online booking link has been verified for this temple. Contact this temple directly before making any payment.</p>';
+  // Keep the general discovery links clearly marked as third-party platforms;
+  // their coverage for the current temple is not verified.
+  section.innerHTML = '<h3>Book Pooja / Seva Online</h3><div class="pooja-links">' + html +
+      '<p>Optional third-party platforms (listing for this temple not verified):</p>' +
+      '<a href="https://www.devaseva.com/" target="_blank" rel="noopener" class="pooja-link"><div class="pooja-link-name">Devaseva</div><div class="pooja-link-desc">Independent platform; confirm the exact temple and terms.</div></a>' +
+      '<a href="https://mypoojabooking.com/" target="_blank" rel="noopener" class="pooja-link"><div class="pooja-link-name">MyPoojaBooking</div><div class="pooja-link-desc">Independent platform; confirm the exact temple and terms.</div></a>' +
     '</div>';
-
   insertAfter.parentNode.insertBefore(section, insertAfter.nextSibling);
 })();
