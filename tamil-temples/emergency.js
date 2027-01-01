@@ -1,6 +1,6 @@
 // ========================================
 // Emergency & Helpline Contacts
-// Shows safety info per temple town + universal helplines
+// Verified, jurisdiction-specific contacts only. No substring matching.
 // ========================================
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -11,72 +11,74 @@
   var data = window.getSectionData ? window.getSectionData(type) : [];
   var temple = data.find(function (t) { return String(t.id) === String(id); });
   if (!temple) return;
-
   var raw = temple.raw || {};
-  var location = temple.location || '';
-  var district = temple.district || raw.state || '';
+  function normalize(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, function (ch) {
+      return {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch];
+    });
+  }
+  function sourceLink(url, text) {
+    return '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' + escapeHtml(text) + '</a>';
+  }
+  function phone(label, number) {
+    return '<div><strong>' + escapeHtml(label) + '</strong><a href="tel:' +
+      number.replace(/[^0-9+]/g, '') + '">' + escapeHtml(number) + '</a></div>';
+  }
+  var locationParts = String(temple.location || '').split(',').map(normalize);
+  var district = normalize(temple.district);
+  var state = normalize(raw.state);
+  var explicitStates = ["tamil nadu","odisha","orissa","kerala","andhra pradesh","gujarat","uttar pradesh","uttarakhand","madhya pradesh","maharashtra","jharkhand","karnataka","west bengal","himachal pradesh","nepal","sri lanka","celestial"];
+  var statedLocationState = locationParts.find(function (part) { return explicitStates.indexOf(part) !== -1; });
+  var key = type + '/' + id;
 
-  // Local contacts by temple town
-  var localContacts = {
-    'Madurai':        { police: '0452-2534312', hospital: 'GRH Madurai: 0452-2532535', templeOffice: 'Meenakshi Temple: 0452-2334360' },
-    'Rameswaram':     { police: '04573-221226', hospital: 'GH Rameswaram: 04573-221206', templeOffice: 'Ramanathaswamy: 04573-221223' },
-    'Kumbakonam':     { police: '0435-2400100', hospital: 'GH Kumbakonam: 0435-2400485', templeOffice: 'Tourism: 0435-2403510' },
-    'Kanchipuram':    { police: '044-27222401', hospital: 'GH Kanchipuram: 044-27222502', templeOffice: 'Tourism: 044-27222603' },
-    'Chidambaram':    { police: '04144-222100', hospital: 'RMMCH: 04144-220071', templeOffice: 'Nataraja Temple: 04144-222638' },
-    'Tiruvannamalai': { police: '04175-222100', hospital: 'GH Tiruvannamalai: 04175-232300', templeOffice: 'Arunachaleswarar: 04175-252438' },
-    'Palani':         { police: '04545-241100', hospital: 'GH Palani: 04545-241105', templeOffice: 'Murugan Temple: 04545-241463' },
-    'Thanjavur':      { police: '04362-231500', hospital: 'Thanjavur Medical College: 04362-231031', templeOffice: 'Big Temple: 04362-274476' },
-    'Tiruchirappalli':{ police: '0431-2414100', hospital: 'GH Trichy: 0431-2407151', templeOffice: 'Tourism: 0431-2460136' },
-    'Tirunelveli':    { police: '0462-2501500', hospital: 'Tirunelveli Medical College: 0462-2572736', templeOffice: 'Nellaiappar Temple: 0462-2502103' },
-    'Varanasi':       { police: '0542-2505570', hospital: 'BHU Hospital: 0542-2307001', templeOffice: 'Kashi Vishwanath: 0542-2392629' },
-    'Puri':           { police: '06752-222035', hospital: 'District HQ Hospital: 06752-222063', templeOffice: 'Jagannath Temple: 06752-222002' },
-    'Ujjain':         { police: '0734-2555400', hospital: 'District Hospital: 0734-2510212', templeOffice: 'Mahakaleshwar: 0734-2550563' }
-  };
-
-  var localInfo = null;
-  var searchTerms = [location, district];
-  for (var key in localContacts) {
-    for (var i = 0; i < searchTerms.length; i++) {
-      if (searchTerms[i] && searchTerms[i].toLowerCase().indexOf(key.toLowerCase()) !== -1) {
-        localInfo = localContacts[key];
-        localInfo._city = key;
-        break;
-      }
-    }
-    if (localInfo) break;
+  var localHtml = '';
+  // Keep source-specific local cards only where the jurisdiction is verified.
+  // An unverified office/hospital/police number is worse than no number at all.
+  if (key === 'pps/5' && locationParts.indexOf('sivapuri') !== -1 && district === 'cuddalore' && (!state || state === 'tamil nadu') && (!statedLocationState || statedLocationState === 'tamil nadu')) {
+    localHtml = '<div class="emergency-local"><h4>Cuddalore district information</h4>' +
+      '<div class="emergency-local-grid">' + phone('District disaster control room', '1077') +
+      phone('Medical advice helpline', '104') + '</div>' +
+      '<p>' + sourceLink('https://cuddalore.nic.in/helpline/', 'Official Cuddalore helplines') +
+      ' · ' + sourceLink('https://hrce.tn.gov.in/hrcehome/index_temple.php?tid=20718', 'Official temple page') + '</p></div>';
+  } else if (key === 'murugan/m21' && locationParts.indexOf('vadapalani') !== -1 && district === 'chennai' && (!state || state === 'tamil nadu') && (!statedLocationState || statedLocationState === 'tamil nadu')) {
+    localHtml = '<div class="emergency-local"><h4>Vadapalani, Chennai</h4>' +
+      '<p>For nearby hospitals and police facilities, see the official Metro station information. For temple enquiries, use the official HR&amp;CE contact page.</p>' +
+      '<p>' + sourceLink('https://chennaimetrorail.org/station-information/vadapalani/', 'CMRL local facilities') +
+      ' · ' + sourceLink('https://vadapalaniandavar.hrce.tn.gov.in/hrcehome/index_temple.php?action=contact_us&tid=6', 'Vadapalani temple contact') + '</p></div>';
+  } else if (locationParts.indexOf('puri') !== -1 && district === 'puri' &&
+       (!state || state === 'odisha' || state === 'orissa') &&
+       (!statedLocationState || statedLocationState === 'odisha' || statedLocationState === 'orissa')) {
+    localHtml = '<div class="emergency-local"><h4>Puri district helplines</h4>' +
+      '<div class="emergency-local-grid">' + phone('District medical helpline', '06752-222175') +
+      phone('District emergency helpline', '06752-223237') + '</div>' +
+      '<p>' + sourceLink('https://puri.odisha.gov.in/en', 'Official Puri district helplines') + '</p></div>';
   }
 
   var insertAfter = document.querySelector('.photo-gallery-card') || document.querySelector('.pooja-booking-card') || document.querySelector('.weather-card') || document.querySelector('.detail-card');
   if (!insertAfter) return;
-
   var section = document.createElement('article');
   section.className = 'emergency-card';
 
-  var localHtml = '';
-  if (localInfo) {
-    localHtml =
-      '<div class="emergency-local">' +
-        '<h4>' + localInfo._city + ' Local Contacts</h4>' +
-        '<div class="emergency-local-grid">' +
-          '<div><strong>Police</strong><a href="tel:' + localInfo.police.replace(/[^0-9+]/g, '') + '">' + localInfo.police + '</a></div>' +
-          '<div><strong>Hospital</strong><a href="tel:' + localInfo.hospital.split(':')[1].trim().replace(/[^0-9+]/g, '') + '">' + localInfo.hospital + '</a></div>' +
-          '<div><strong>Temple Office</strong><a href="tel:' + localInfo.templeOffice.split(':')[1].trim().replace(/[^0-9+]/g, '') + '">' + localInfo.templeOffice + '</a></div>' +
-        '</div>' +
-      '</div>';
+  if (state === 'celestial') return;
+  if (state === 'nepal' || state === 'sri lanka' || district === 'sri lanka') {
+    section.innerHTML = '<h3>Emergency &amp; Helpline</h3><p>Check local emergency services for this country; the Indian helplines do not apply.</p>';
+  } else {
+    function item(icon, label, number, critical) {
+      return '<div class="emergency-item' + (critical ? ' emergency-critical' : '') + '"><span>' + icon + '</span>' + phone(label, number) + '</div>';
+    }
+    section.innerHTML = '<h3>Emergency &amp; Helpline</h3>' + localHtml +
+      (localHtml ? '' : '<p>Local contacts have not been verified for this temple. Use the national emergency number in India.</p>') +
+      '<div class="emergency-universal">' +
+      item('🚨', 'India emergency (police, fire, medical)', '112', true) +
+      item('🚑', 'Ambulance (where available)', '108') +
+      item('👮', 'Police', '100') +
+      item('🔥', 'Fire', '101') +
+      item('👩', 'Women helpline (where available)', '181') +
+      item('🏛️', 'India tourist information', '1363') +
+      '</div><p>Sources: ' +
+      sourceLink('https://www.mha.gov.in/emergency-response-support-system-erss', 'Ministry of Home Affairs (112)') + ' · ' +
+      sourceLink('https://www.tourism.gov.in/', 'Ministry of Tourism (1363)') + '</p>';
   }
-
-  section.innerHTML =
-    '<h3>Emergency & Helpline</h3>' +
-    localHtml +
-    '<div class="emergency-universal">' +
-      '<div class="emergency-item emergency-critical"><span>🚨</span><div><strong>Emergency</strong><a href="tel:112">112</a></div></div>' +
-      '<div class="emergency-item"><span>🚑</span><div><strong>Ambulance</strong><a href="tel:108">108</a></div></div>' +
-      '<div class="emergency-item"><span>👮</span><div><strong>Police</strong><a href="tel:100">100</a></div></div>' +
-      '<div class="emergency-item"><span>🔥</span><div><strong>Fire</strong><a href="tel:101">101</a></div></div>' +
-      '<div class="emergency-item"><span>👩</span><div><strong>Women Helpline</strong><a href="tel:181">181</a></div></div>' +
-      '<div class="emergency-item"><span>🏛️</span><div><strong>Tourist Helpline</strong><a href="tel:1800-425-4747">1800-425-4747</a></div></div>' +
-      '<div class="emergency-item"><span>🏥</span><div><strong>TTDC Helpline</strong><a href="tel:1800-425-1076">1800-425-1076</a></div></div>' +
-    '</div>';
-
   insertAfter.parentNode.insertBefore(section, insertAfter.nextSibling);
 })();
