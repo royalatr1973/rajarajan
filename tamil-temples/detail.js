@@ -50,29 +50,54 @@
     return '<div><strong>' + p[0] + '</strong>' + p[1] + '</div>';
   }).join('');
 
+  // Show source links for verified data, without allowing untrusted URL schemes.
+  function addSourceLink(parent, sourceUrl, label) {
+    if (!parent || !sourceUrl) return;
+    try {
+      var url = new URL(sourceUrl);
+      if (url.protocol !== 'https:') return;
+      var p = document.createElement('p');
+      p.className = 'reach-tip';
+      var a = document.createElement('a');
+      a.href = url.href;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = label;
+      p.appendChild(a);
+      parent.appendChild(p);
+    } catch (e) {
+      // Invalid source URL: omit the link.
+    }
+  }
+  addSourceLink(metaEl.parentNode, raw.sourceUrl, 'Source: temple information');
+
   // Temple Timings
   var timings = raw.timings || '';
   if (timings && timingsCard && timingsText) {
     timingsText.textContent = timings;
     timingsCard.style.display = '';
+    addSourceLink(timingsCard, raw.timingsSource, 'Source: temple timings');
   }
 
   // Google Maps Directions
   var lat = raw.lat;
   var lng = raw.lng;
-  if (lat && lng && mapsBtn) {
+  if (raw.state === 'Celestial' && mapsBtn) {
+    mapsBtn.style.display = 'none';
+  } else if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && mapsBtn) {
     mapsBtn.href = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
     mapsBtn.style.display = '';
   } else if (mapsBtn) {
     // Fallback: use temple name for search
-    mapsBtn.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(temple.name + ' ' + (temple.location || ''));
+    var query = [temple.name, temple.location, temple.district, raw.state].filter(function (part) { return !!part && part !== '—'; }).join(', ');
+    mapsBtn.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
     mapsBtn.style.display = '';
   }
 
   // Show timings card if we have maps even without timings
   if (!timings && timingsCard) {
     timingsCard.style.display = '';
-    if (timingsText) timingsText.textContent = 'Timings vary by season. Please check locally.';
+    if (timingsText) timingsText.textContent = raw.state === 'Celestial' ? 'Not a physical temple destination.' : 'Timings vary by season. Please check locally.';
   }
 
   // Sthala Varalaru (Temple History)
