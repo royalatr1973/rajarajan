@@ -2,7 +2,7 @@
 // Service Worker for Temples of Tamil Nadu PWA
 // Caches all static assets for offline use
 // ========================================
-var CACHE_NAME = 'tn-temples-v2';
+var CACHE_NAME = 'tn-temples-v3';
 var ASSETS = [
   './',
   './index.html',
