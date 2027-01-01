@@ -21,7 +21,7 @@ var ASSETS = [
   './pdf-guide.js',
   './i18n.js',
   './share-temple.js',
-  './festivals.js',
+  './festivals.js?v=20270101',
   './nearby.js',
   './trip-planner.js',
   './temple-map-engine.js',
