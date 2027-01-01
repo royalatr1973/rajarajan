@@ -10,12 +10,12 @@
   // Tamil month festival data mapped to Gregorian months (approximate)
   var festivalData = [
     // January
-    { month: 0, name: 'Pongal / Thai Pongal', desc: 'Harvest festival — special abhishekam at all temples. Surya Pongal dedicated to Sun God.', sections: ['navagraha', 'featured'], type: 'major' },
+    { month: 0, name: 'Pongal / Thai Pongal', desc: 'Tamil harvest festival honoring the Sun; check the individual temple for its celebrations.', sections: ['navagraha', 'featured'], type: 'major' },
     { month: 0, name: 'Arudra Darshan', desc: 'Cosmic dance of Lord Nataraja at Chidambaram and all Shiva temples.', sections: ['panchabhootha', 'panchasabhai', 'sapthavidanga', 'pps'], type: 'major' },
     { month: 0, name: 'Vaikunta Ekadashi', desc: 'Opening of the Vaikunta Dwaram (Paradise Gate) at Divya Desam temples.', sections: ['dd', 'navatirupathi'], type: 'major' },
 
     // February
-    { month: 1, name: 'Thai Poosam / Thaipusam', desc: 'Grand kavadi festival at all Murugan temples, especially Palani.', sections: ['murugan', 'sapthasthanam'], type: 'major' },
+    { month: 1, name: 'Thai Poosam / Thaipusam', desc: 'Murugan festival associated with kavadi, including Palani and Vadapalani; check each temple for its programme.', sections: ['murugan', 'sapthasthanam'], type: 'major' },
     { month: 1, name: 'Masi Magam', desc: 'Sacred bathing in temple tanks and rivers at all major temples.', sections: ['featured', 'kumbakonam'], type: 'major' },
 
     // March
@@ -63,6 +63,27 @@
     { month: 11, name: 'Mahamaham (every 12 years)', desc: 'Kumbakonam Mahamaham tank sacred bath — next: 2028.', sections: ['kumbakonam'], type: 'special' }
   ];
 
+  // Dated Tamil Nadu public-holiday observances, not temple-specific schedules.
+  // https://www.stationeryprinting.tn.gov.in/extraordinary/2026/437_Ex_II_1_2026.pdf
+  var verifiedDates2027 = {
+    'Pongal / Thai Pongal': [0, 15],
+    'Thai Poosam / Thaipusam': [0, 22],
+    'Tamil New Year (Puthandu)': [3, 14],
+    'Krishna Jayanthi': [7, 25],
+    'Vinayagar Chaturthi': [8, 4],
+    'Vijayadashami': [9, 9],
+    'Deepavali': [9, 28]
+  };
+  var dateParts = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', year: 'numeric', month: 'numeric' }).formatToParts(new Date());
+  var currentYear = Number(dateParts.find(function (p) { return p.type === 'year'; }).value);
+  var currentMonth = Number(dateParts.find(function (p) { return p.type === 'month'; }).value) - 1;
+  if (currentYear === 2027) {
+    festivalData = festivalData.map(function (f) {
+      var d = verifiedDates2027[f.name];
+      return d ? Object.assign({}, f, { month: d[0], day: d[1] }) : f;
+    });
+  }
+
   var monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
   // Build section filter dropdown
@@ -94,8 +115,7 @@
       grouped[f.month].push(f);
     });
 
-    var currentMonth = new Date().getMonth();
-    var html = '';
+    var html = '<p>Festival calendar for ' + currentYear + '. Days shown for verified observances; other months are approximate. Confirm temple-specific programmes before travelling.' + (currentYear === 2027 ? ' <a href="https://www.stationeryprinting.tn.gov.in/extraordinary/2026/437_Ex_II_1_2026.pdf#page=1" target="_blank" rel="noopener">2027 Tamil Nadu Gazette</a>' : '') + '</p>';
     // Start from current month
     for (var i = 0; i < 12; i++) {
       var m = (currentMonth + i) % 12;
@@ -103,14 +123,14 @@
       html += '<div class="festival-month">';
       html += '<h3 class="festival-month-title">' + monthNames[m] + '</h3>';
       html += '<div class="festival-list">';
-      grouped[m].forEach(function (f) {
+      grouped[m].slice().sort(function (a, b) { return (a.day || 32) - (b.day || 32); }).forEach(function (f) {
         var typeClass = f.type === 'major' ? 'festival-major' : (f.type === 'special' ? 'festival-special' : '');
         var sectionTags = f.sections.map(function (s) {
           var title = (window.sectionMeta[s] || {}).title || s;
           return '<span class="festival-tag">' + title + '</span>';
         }).join('');
         html += '<div class="festival-item ' + typeClass + '">' +
-          '<div class="festival-name">' + f.name + '</div>' +
+          '<div class="festival-name">' + f.name + (f.day ? ' — ' + f.day + ' ' + monthNames[f.month] + ' ' + currentYear : ' (approximate month)') + '</div>' +
           '<div class="festival-desc">' + f.desc + '</div>' +
           '<div class="festival-tags">' + sectionTags + '</div>' +
         '</div>';
@@ -118,7 +138,7 @@
       html += '</div></div>';
     }
 
-    calendarEl.innerHTML = html || '<p class="no-data">No festivals found for the selected filter.</p>';
+    calendarEl.innerHTML = filtered.length ? html : '<p class="no-data">No festivals found for the selected filter.</p>';
   }
 
   if (filterEl) filterEl.addEventListener('change', function () { render(filterEl.value, searchEl ? searchEl.value : ''); });
